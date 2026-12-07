@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { Alert, ScrollView, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
+import { AppearanceControls } from "@/components/cv/appearance-controls";
 import { Card, PageIntro, palette, PrimaryButton, ProgressBar, SectionLabel } from "@/components/cv/ui";
 import { deleteResumeFiles } from "@/lib/cv-files";
 import { useResume } from "@/lib/cv-context";
@@ -74,6 +75,8 @@ export default function ResumesScreen() {
             <PrimaryButton label="ابدأ كتابة السيرة" icon="arrow-forward" onPress={() => router.push("/editor")} />
           </Card>
         )}
+
+        {hasContent ? <AppearanceControls /> : null}
 
         <View style={{ gap: 12 }}>
           <SectionLabel>أقسام تقدر تعدّلها</SectionLabel>

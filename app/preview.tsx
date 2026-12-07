@@ -7,7 +7,8 @@ import * as Sharing from "expo-sharing";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { Card, PageIntro, palette, PrimaryButton, SectionLabel } from "@/components/cv/ui";
-import { ACCENTS, FONT_SCALES, resolveAccent, sanitizeFontScale } from "@/lib/cv-appearance";
+import { AppearanceControls } from "@/components/cv/appearance-controls";
+import { resolveAccent, sanitizeFontScale } from "@/lib/cv-appearance";
 import { readFileBase64 } from "@/lib/cv-files";
 import { useResume } from "@/lib/cv-context";
 import { buildResumeHtml, type ResumeHtmlAssets } from "@/lib/pdf-template";
@@ -123,34 +124,7 @@ export default function PreviewScreen() {
           </View>
         </View>
 
-        <View style={{ gap: 10 }}>
-          <SectionLabel>لون السيرة</SectionLabel>
-          <View style={{ flexDirection: "row-reverse", gap: 8, flexWrap: "wrap" }}>
-            {ACCENTS.map((swatch) => {
-              const selected = preset.key === swatch.key;
-              return (
-                <Pressable key={swatch.key} onPress={() => updateResume({ accentKey: swatch.key })} style={{ alignItems: "center", gap: 5, width: 52 }}>
-                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: swatch.accent, borderWidth: selected ? 3 : 1, borderColor: selected ? palette.ink : palette.border }} />
-                  <Text style={{ color: selected ? palette.ink : palette.muted, fontFamily: selected ? bold : body, fontSize: 10 }}>{swatch.label}{selected ? " ✓" : ""}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <View style={{ gap: 10 }}>
-          <SectionLabel>حجم خط السيرة</SectionLabel>
-          <View style={{ flexDirection: "row-reverse", gap: 10 }}>
-            {FONT_SCALES.map((step) => {
-              const selected = fontScale === step.value;
-              return (
-                <Pressable key={step.key} onPress={() => updateResume({ fontScale: step.value })} style={{ flex: 1, borderRadius: 14, paddingVertical: 10, alignItems: "center", borderWidth: selected ? 2 : 1, borderColor: selected ? accent : palette.border, backgroundColor: selected ? accentSoft : palette.surface }}>
-                  <Text style={{ color: palette.ink, fontFamily: selected ? bold : medium, fontSize: 13 }}>{step.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
+        <AppearanceControls />
 
         <View style={{ backgroundColor: "#EAE4DE", padding: 12, borderRadius: 23 }}>
           <View style={{ minHeight: 450, backgroundColor: palette.white, borderRadius: 12, padding: 20, gap: 14, borderTopWidth: 4, borderTopColor: accent }}>
