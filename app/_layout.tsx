@@ -1,12 +1,13 @@
 import "@/global.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import * as NavigationBar from "expo-navigation-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { useFonts, Tajawal_400Regular, Tajawal_500Medium, Tajawal_700Bold } from "@expo-google-fonts/tajawal";
 import "@/lib/_core/nativewind-pressable";
 import { ThemeProvider } from "@/lib/theme-provider";
@@ -50,6 +51,22 @@ export default function RootLayout() {
       void SplashScreen.hideAsync().catch(() => {});
     }
   }, [appCanRender]);
+
+  // Hide the Android system navigation bar while the app is in use, so it
+  // never covers the app's own bottom buttons while typing or browsing.
+  // The module's hidden mode is transient-by-swipe: a swipe from the
+  // bottom edge brings the bar back for a moment when it is needed.
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const apply = () => {
+      void NavigationBar.setVisibilityAsync("hidden").catch(() => {});
+    };
+    apply();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") apply();
+    });
+    return () => subscription.remove();
+  }, []);
 
   const initialInsets = initialWindowMetrics?.insets ?? DEFAULT_WEB_INSETS;
   const initialFrame = initialWindowMetrics?.frame ?? DEFAULT_WEB_FRAME;
