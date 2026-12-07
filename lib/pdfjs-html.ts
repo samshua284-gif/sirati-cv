@@ -12,7 +12,7 @@ import { PDF_WORKER_SOURCE } from "./pdfjs/pdf-worker";
 // One JPEG per page streams out through ReactNativeWebView.postMessage as
 // each page finishes, and each page's white margins are trimmed away.
 
-const MAX_PAGES = 10;
+const MAX_PAGES = 30;
 const TARGET_WIDTH = 1000;
 
 const libSource = PDF_LIB_SOURCE.replace(/<\/script/gi, "<\\/script");

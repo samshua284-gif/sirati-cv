@@ -166,13 +166,18 @@ export default function EditorScreen() {
     }
   };
 
-  const handlePdfDone = () => {
+  const handlePdfDone = (totalPages = 0) => {
     const added = convertAddedRef.current;
     clearPending();
+    if (!added) {
+      setAttachNote("لم نجد صفحات قابلة للتحويل في هذا الملف.");
+      return;
+    }
+    const base = `اكتمل التحويل: أُضيفت ${added} ${added === 1 ? "صفحة" : "صفحات"} إلى مرفقات سيرتك.`;
     setAttachNote(
-      added
-        ? `اكتمل التحويل: أُضيفت ${added} ${added === 1 ? "صفحة" : "صفحات"} إلى مرفقات سيرتك.`
-        : "لم نجد صفحات قابلة للتحويل في هذا الملف.",
+      totalPages > added
+        ? `${base} تنبيه: ملفك فيه ${totalPages} صفحة، والحدّ الأقصى للتحويل 30 صفحة — بقيت ${totalPages - added} صفحة لم تُضف؛ ارفعها في ملف منفصل إن احتجتها.`
+        : base,
     );
   };
 

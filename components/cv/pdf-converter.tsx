@@ -10,7 +10,8 @@ type PdfConverterProps = {
   pdfUri: string;
   /** Fires once per converted page, in order, as soon as the page is ready. */
   onPage: (image: string, index: number, total: number) => void;
-  onDone: () => void;
+  /** Conversion finished; totalPages is the PDF's real page count (may exceed the converted count when the cap cut it short). */
+  onDone: (totalPages: number) => void;
   onError: (message: string) => void;
 };
 
@@ -47,7 +48,7 @@ export function PdfConverter({ pdfUri, onPage, onDone, onError }: PdfConverterPr
             if (data.type === "page" && typeof data.image === "string") {
               onPage(data.image, Number(data.index ?? 0), Number(data.total ?? 0));
             } else if (data.type === "done") {
-              settle(onDone);
+              settle(() => onDone(Number((data as { totalPages?: unknown }).totalPages ?? 0)));
             } else if (data.type === "error") {
               settle(() => onError(String(data.message ?? "unknown error")));
             }
