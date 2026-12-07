@@ -1,8 +1,8 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { AppearanceControls } from "@/components/cv/appearance-controls";
 import { Card, PageIntro, palette, PrimaryButton, ProgressBar, SectionLabel } from "@/components/cv/ui";
 import { deleteResumeFiles } from "@/lib/cv-files";
 import { useResume } from "@/lib/cv-context";
@@ -25,6 +25,19 @@ export default function ResumesScreen() {
           deleteResumeFiles(resume);
           resetResume();
           router.push("/editor");
+        },
+      },
+    ]);
+  };
+  const deleteResume = () => {
+    Alert.alert("حذف السيرة نهائيًا؟", "ستُحذف سيرتك من هذا الجهاز — بياناتك وصورتك الشخصية ومرفقاتك كلها — ولا يمكن التراجع بعد الحذف.", [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "حذف السيرة",
+        style: "destructive",
+        onPress: () => {
+          deleteResumeFiles(resume);
+          resetResume();
         },
       },
     ]);
@@ -64,6 +77,10 @@ export default function ResumesScreen() {
             <PrimaryButton label="متابعة التحرير" icon="create-outline" onPress={() => router.push("/editor")} />
             <PrimaryButton label="معاينة السيرة" icon="eye-outline" tone="outline" onPress={() => router.push("/preview")} />
             <PrimaryButton label="كتابة سيرة جديدة" icon="add-circle-outline" tone="outline" onPress={startNewResume} />
+            <Pressable onPress={deleteResume} style={{ borderWidth: 1, borderColor: "#C0453E", borderRadius: 16, paddingVertical: 13, alignItems: "center", justifyContent: "center", flexDirection: "row-reverse", gap: 8 }}>
+              <Ionicons name="trash-outline" size={17} color="#C0453E" />
+              <Text style={{ color: "#C0453E", fontFamily: bold, fontSize: 14 }}>حذف السيرة نهائيًا</Text>
+            </Pressable>
           </Card>
         ) : (
           <Card style={{ alignItems: "center", gap: 12, paddingVertical: 30 }}>
@@ -75,8 +92,6 @@ export default function ResumesScreen() {
             <PrimaryButton label="ابدأ كتابة السيرة" icon="arrow-forward" onPress={() => router.push("/editor")} />
           </Card>
         )}
-
-        {hasContent ? <AppearanceControls /> : null}
 
         <View style={{ gap: 12 }}>
           <SectionLabel>أقسام تقدر تعدّلها</SectionLabel>
