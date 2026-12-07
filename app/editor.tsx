@@ -72,7 +72,7 @@ export default function EditorScreen() {
 
   return (
     <ScreenContainer containerClassName="bg-[#FBF8F4]" safeAreaClassName="bg-[#FBF8F4]">
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <View style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12, gap: 13 }}>
             <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }}>
@@ -98,7 +98,7 @@ export default function EditorScreen() {
             </View>
           </View>
 
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20, gap: 16 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48, gap: 16 }}>
             <View style={{ gap: 4, alignItems: "flex-start", marginTop: 4 }}>
               <Text style={{ color: palette.clay, fontFamily: bold, fontSize: 13 }}>الخطوة 0{step + 1}</Text>
               <Text style={{ color: palette.ink, fontFamily: bold, fontSize: 25 }}>{steps[step]?.title}</Text>
