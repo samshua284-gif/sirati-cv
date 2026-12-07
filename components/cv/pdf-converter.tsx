@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { View } from "react-native";
 import { WebView } from "react-native-webview";
+import { Paths } from "expo-file-system";
 
 import { buildPdfConverterHtml } from "@/lib/pdfjs-html";
 
@@ -33,7 +34,7 @@ export function PdfConverter({ pdfUri, onPage, onDone, onError }: PdfConverterPr
         allowFileAccess
         allowFileAccessFromFileURLs
         allowUniversalAccessFromFileURLs
-        source={{ html: buildPdfConverterHtml(pdfUri) }}
+        source={{ html: buildPdfConverterHtml(pdfUri), baseUrl: Paths.document.uri }}
         onMessage={(event) => {
           try {
             const data = JSON.parse(event.nativeEvent.data) as {

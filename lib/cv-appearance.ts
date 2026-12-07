@@ -13,12 +13,12 @@ export interface AccentPreset {
 }
 
 export const ACCENTS: AccentPreset[] = [
-  { key: "maroon", label: "طيني", accent: "#9A4F4A", soft: "#F9E9E1" },
-  { key: "navy", label: "كحلي", accent: "#17324D", soft: "#E8EEF2" },
-  { key: "green", label: "أخضر", accent: "#1E5B43", soft: "#E3EFE8" },
-  { key: "brown", label: "بني", accent: "#7A4E21", soft: "#F5EBDD" },
-  { key: "teal", label: "بحري", accent: "#0F5E68", soft: "#E1EFF0" },
-  { key: "plum", label: "برقوقي", accent: "#5B3A6E", soft: "#EEE7F2" },
+  { key: "maroon", label: "Maroon", accent: "#9A4F4A", soft: "#F9E9E1" },
+  { key: "navy", label: "Navy", accent: "#17324D", soft: "#E8EEF2" },
+  { key: "green", label: "Green", accent: "#1E5B43", soft: "#E3EFE8" },
+  { key: "brown", label: "Brown", accent: "#7A4E21", soft: "#F5EBDD" },
+  { key: "teal", label: "Teal", accent: "#0F5E68", soft: "#E1EFF0" },
+  { key: "plum", label: "Plum", accent: "#5B3A6E", soft: "#EEE7F2" },
 ];
 
 export const FONT_SCALES: { key: string; label: string; value: number }[] = [

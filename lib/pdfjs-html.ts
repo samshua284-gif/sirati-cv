@@ -3,10 +3,12 @@ import { PDF_WORKER_SOURCE } from "./pdfjs/pdf-worker";
 
 // Builds the self-contained converter page that runs inside a hidden WebView.
 // pdf.js is bundled with the app, so conversion happens fully on the device.
-// The PDF itself is NOT passed through this page's markup: the page fetches
-// it straight from the app's files (a file:// URI), so a large PDF never
-// balloons into a giant base64 string crossing the bridge several times
-// over — that transport was what stalled big files before the first page.
+// The PDF itself is NOT passed through this page's markup: the page reads
+// it straight from the app's files (a file:// URI via XMLHttpRequest —
+// fetch() refuses file:// URLs from a WebView page, XHR with a file://
+// base URL is the route that works), so a large PDF never balloons into
+// a giant base64 string crossing the bridge several times over — that
+// transport was what stalled big files before the first page.
 // One JPEG per page streams out through ReactNativeWebView.postMessage as
 // each page finishes, and each page's white margins are trimmed away.
 
@@ -63,14 +65,29 @@ export function buildPdfConverterHtml(pdfUri: string): string {
       return src;
     }
   }
+  function loadPdfBytes(url) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url, true);
+      xhr.responseType = "arraybuffer";
+      xhr.onload = function () {
+        // A successful file:// read in a WebView reports status 0.
+        if (xhr.response && (xhr.status === 0 || (xhr.status >= 200 && xhr.status < 300))) {
+          resolve(xhr.response);
+        } else {
+          reject(new Error("could not read the PDF file (status " + xhr.status + ")"));
+        }
+      };
+      xhr.onerror = function () {
+        reject(new Error("could not read the PDF file"));
+      };
+      xhr.send();
+    });
+  }
   try {
     var workerBlob = new Blob([${workerLiteral}], { type: "text/javascript" });
     pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(workerBlob);
-    fetch(${JSON.stringify(pdfUri)})
-      .then(function (response) {
-        if (!response.ok) throw new Error("could not read the PDF file");
-        return response.arrayBuffer();
-      })
+    loadPdfBytes(${JSON.stringify(pdfUri)})
       .then(function (buffer) {
         return pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
       })
