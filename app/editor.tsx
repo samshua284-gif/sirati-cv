@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
+import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
 import { ScreenContainer } from "@/components/screen-container";
@@ -73,13 +74,21 @@ export default function EditorScreen() {
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.9,
+      quality: 1,
     });
     if (result.canceled || !result.assets?.length) return;
     try {
-      const saved = await persistPickedFile(result.assets[0].uri, "photo", "jpg");
+      // No device crop screen: the pick applies immediately, with no
+      // pinch-zoom limits and no missing confirm button. We only normalize
+      // the image (max 900px wide, JPEG) — the CV frames it as a circle
+      // with cover-fit, so no manual cropping is needed.
+      const picked = result.assets[0];
+      const saveOptions = { compress: 0.9, format: ImageManipulator.SaveFormat.JPEG };
+      const processed =
+        picked.width && picked.width > 900
+          ? await ImageManipulator.manipulateAsync(picked.uri, [{ resize: { width: 900 } }], saveOptions)
+          : await ImageManipulator.manipulateAsync(picked.uri, [], saveOptions);
+      const saved = await persistPickedFile(processed.uri, "photo", "jpg");
       if (resume.photoUri) deleteFile(resume.photoUri);
       setError("");
       updateResume({ photoUri: saved });
