@@ -30,6 +30,10 @@ export interface ResumeDocument {
   education: EducationEntry[];
   skills: string[];
   template: ResumeTemplate;
+  /** Accent preset key from lib/cv-appearance, or null for the template's colour. */
+  accentKey: string | null;
+  /** Document font-size multiplier: one of FONT_SCALES (0.9 / 1 / 1.15). */
+  fontScale: number;
   updatedAt: string;
 }
 
@@ -60,6 +64,8 @@ export function createBlankResume(): ResumeDocument {
     education: [],
     skills: [],
     template: "warm",
+    accentKey: null,
+    fontScale: 1,
     updatedAt: new Date().toISOString(),
   };
 }

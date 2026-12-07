@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { isAccentKey, sanitizeFontScale } from "@/lib/cv-appearance";
 import { createBlankResume, type ResumeDocument } from "@/lib/cv-types";
 
 const STORAGE_KEY = "siraticv.resume.v1";
@@ -22,6 +23,8 @@ export async function loadResume(): Promise<ResumeDocument> {
       education: Array.isArray(parsed.education) ? parsed.education : [],
       skills: Array.isArray(parsed.skills) ? parsed.skills : [],
       template: parsed.template === "classic" ? "classic" : "warm",
+      accentKey: isAccentKey(parsed.accentKey) ? (parsed.accentKey as string) : null,
+      fontScale: sanitizeFontScale(parsed.fontScale),
     };
   } catch {
     return createBlankResume();

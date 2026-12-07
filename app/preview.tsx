@@ -7,6 +7,7 @@ import * as Sharing from "expo-sharing";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { Card, PageIntro, palette, PrimaryButton, SectionLabel } from "@/components/cv/ui";
+import { ACCENTS, FONT_SCALES, resolveAccent, sanitizeFontScale } from "@/lib/cv-appearance";
 import { readFileBase64 } from "@/lib/cv-files";
 import { useResume } from "@/lib/cv-context";
 import { buildResumeHtml, type ResumeHtmlAssets } from "@/lib/pdf-template";
@@ -39,8 +40,12 @@ export default function PreviewScreen() {
   const { resume, updateResume } = useResume();
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState("");
-  const accent = resume.template === "classic" ? palette.navy : palette.clay;
-  const accentSoft = resume.template === "classic" ? "#E8EEF2" : palette.peachLight;
+  const preset = resolveAccent(resume);
+  const accent = preset.accent;
+  const accentSoft = preset.soft;
+  const fontScale = sanitizeFontScale(resume.fontScale);
+  /** Scale a document-preview size by the chosen font step (the app chrome never scales). */
+  const S = (size: number) => Math.round(size * fontScale);
   const experiences = resume.experiences.filter((item) => item.title.trim() || item.company.trim() || item.details.trim());
   const education = resume.education.filter((item) => item.degree.trim() || item.institution.trim() || item.details.trim());
 
@@ -93,7 +98,7 @@ export default function PreviewScreen() {
           <View style={{ width: 42 }} />
         </View>
 
-        <PageIntro eyebrow="اللمسة الأخيرة" title="سيرتك بشكلها الجديد" description="بدّل القالب وشوف كيف بتظهر معلوماتك في ملف PDF." />
+        <PageIntro eyebrow="اللمسة الأخيرة" title="سيرتك بشكلها الجديد" description="بدّل القالب واللون وحجم الخط وشوف كيف بتظهر معلوماتك في ملف PDF." />
 
         <View style={{ gap: 10 }}>
           <SectionLabel>اختَر القالب</SectionLabel>
@@ -104,7 +109,7 @@ export default function PreviewScreen() {
             ]).map((template) => {
               const selected = resume.template === template.id;
               return (
-                <Pressable key={template.id} onPress={() => updateResume({ template: template.id })} style={{ flex: 1, borderRadius: 18, padding: 13, gap: 9, borderWidth: selected ? 2 : 1, borderColor: selected ? template.color : palette.border, backgroundColor: palette.surface }}>
+                <Pressable key={template.id} onPress={() => updateResume({ template: template.id, accentKey: template.id === "classic" ? "navy" : "maroon" })} style={{ flex: 1, borderRadius: 18, padding: 13, gap: 9, borderWidth: selected ? 2 : 1, borderColor: selected ? template.color : palette.border, backgroundColor: palette.surface }}>
                   <View style={{ height: 38, borderRadius: 10, backgroundColor: template.background, justifyContent: "center", paddingHorizontal: 9 }}>
                     <View style={{ height: 4, width: "58%", backgroundColor: template.color, borderRadius: 2, alignSelf: "flex-start" }} />
                     <View style={{ height: 3, width: "78%", backgroundColor: "#CFC4BD", borderRadius: 2, marginTop: 6, alignSelf: "flex-start" }} />
@@ -112,6 +117,35 @@ export default function PreviewScreen() {
                   <Text style={{ color: palette.ink, fontFamily: bold, fontSize: 14, textAlign: "right" }}>{template.title}</Text>
                   <Text style={{ color: palette.muted, fontFamily: body, fontSize: 11, textAlign: "right" }}>{template.subtitle}</Text>
                   {selected ? <Text style={{ color: template.color, fontFamily: medium, fontSize: 11, textAlign: "right" }}>محدد ✓</Text> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={{ gap: 10 }}>
+          <SectionLabel>لون السيرة</SectionLabel>
+          <View style={{ flexDirection: "row-reverse", gap: 8, flexWrap: "wrap" }}>
+            {ACCENTS.map((swatch) => {
+              const selected = preset.key === swatch.key;
+              return (
+                <Pressable key={swatch.key} onPress={() => updateResume({ accentKey: swatch.key })} style={{ alignItems: "center", gap: 5, width: 52 }}>
+                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: swatch.accent, borderWidth: selected ? 3 : 1, borderColor: selected ? palette.ink : palette.border }} />
+                  <Text style={{ color: selected ? palette.ink : palette.muted, fontFamily: selected ? bold : body, fontSize: 10 }}>{swatch.label}{selected ? " ✓" : ""}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={{ gap: 10 }}>
+          <SectionLabel>حجم خط السيرة</SectionLabel>
+          <View style={{ flexDirection: "row-reverse", gap: 10 }}>
+            {FONT_SCALES.map((step) => {
+              const selected = fontScale === step.value;
+              return (
+                <Pressable key={step.key} onPress={() => updateResume({ fontScale: step.value })} style={{ flex: 1, borderRadius: 14, paddingVertical: 10, alignItems: "center", borderWidth: selected ? 2 : 1, borderColor: selected ? accent : palette.border, backgroundColor: selected ? accentSoft : palette.surface }}>
+                  <Text style={{ color: palette.ink, fontFamily: selected ? bold : medium, fontSize: 13 }}>{step.label}</Text>
                 </Pressable>
               );
             })}
@@ -126,9 +160,9 @@ export default function PreviewScreen() {
                   <Image source={{ uri: resume.photoUri }} style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: accentSoft }} />
                 ) : null}
                 <View style={{ flex: 1, gap: 5 }}>
-                  <Text style={{ color: accent, fontFamily: bold, fontSize: 25, textAlign: "right" }}>{resume.fullName.trim() || "اسمك هنا"}</Text>
-                  <Text style={{ color: palette.ink, fontFamily: medium, fontSize: 16, textAlign: "right" }}>{resume.jobTitle.trim() || "المسمّى الوظيفي"}</Text>
-                  <Text style={{ color: palette.muted, fontFamily: body, fontSize: 11, textAlign: "right" }}>
+                  <Text style={{ color: accent, fontFamily: bold, fontSize: S(25), textAlign: "right" }}>{resume.fullName.trim() || "اسمك هنا"}</Text>
+                  <Text style={{ color: palette.ink, fontFamily: medium, fontSize: S(16), textAlign: "right" }}>{resume.jobTitle.trim() || "المسمّى الوظيفي"}</Text>
+                  <Text style={{ color: palette.muted, fontFamily: body, fontSize: S(11), textAlign: "right" }}>
                     {[resume.city, resume.phone, resume.email].filter((value) => value.trim()).join("  •  ") || "المدينة  •  الجوال  •  البريد الإلكتروني"}
                   </Text>
                 </View>
@@ -137,21 +171,21 @@ export default function PreviewScreen() {
 
             {resume.summary.trim() ? (
               <View style={{ backgroundColor: accentSoft, padding: 12, borderRadius: 12 }}>
-                <Text style={{ color: palette.ink, fontFamily: body, fontSize: 12, lineHeight: 20, textAlign: "right" }}>{resume.summary.trim()}</Text>
+                <Text style={{ color: palette.ink, fontFamily: body, fontSize: S(12), lineHeight: S(20), textAlign: "right" }}>{resume.summary.trim()}</Text>
               </View>
             ) : null}
 
             {experiences.length ? (
               <View style={{ gap: 9 }}>
-                <Text style={{ color: accent, fontFamily: bold, fontSize: 15, textAlign: "right" }}>الخبرات المهنية</Text>
+                <Text style={{ color: accent, fontFamily: bold, fontSize: S(15), textAlign: "right" }}>الخبرات المهنية</Text>
                 {experiences.map((item) => (
                   <View key={item.id} style={{ gap: 3, paddingRight: 10, borderRightWidth: 2, borderRightColor: accentSoft }}>
                     <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", gap: 10 }}>
-                      <Text style={{ color: palette.ink, fontFamily: bold, fontSize: 12, flex: 1, textAlign: "right" }}>{item.title}</Text>
-                      <Text style={{ color: palette.muted, fontFamily: body, fontSize: 10 }}>{item.period}</Text>
+                      <Text style={{ color: palette.ink, fontFamily: bold, fontSize: S(12), flex: 1, textAlign: "right" }}>{item.title}</Text>
+                      <Text style={{ color: palette.muted, fontFamily: body, fontSize: S(10) }}>{item.period}</Text>
                     </View>
-                    <Text style={{ color: palette.muted, fontFamily: body, fontSize: 11, textAlign: "right" }}>{item.company}</Text>
-                    {item.details.trim() ? <Text style={{ color: palette.ink, fontFamily: body, fontSize: 11, lineHeight: 17, textAlign: "right" }}>{item.details}</Text> : null}
+                    <Text style={{ color: palette.muted, fontFamily: body, fontSize: S(11), textAlign: "right" }}>{item.company}</Text>
+                    {item.details.trim() ? <Text style={{ color: palette.ink, fontFamily: body, fontSize: S(11), lineHeight: S(17), textAlign: "right" }}>{item.details}</Text> : null}
                   </View>
                 ))}
               </View>
@@ -159,14 +193,14 @@ export default function PreviewScreen() {
 
             {education.length ? (
               <View style={{ gap: 8 }}>
-                <Text style={{ color: accent, fontFamily: bold, fontSize: 15, textAlign: "right" }}>التعليم</Text>
+                <Text style={{ color: accent, fontFamily: bold, fontSize: S(15), textAlign: "right" }}>التعليم</Text>
                 {education.map((item) => (
                   <View key={item.id} style={{ gap: 3 }}>
                     <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", gap: 10 }}>
-                      <Text style={{ color: palette.ink, fontFamily: bold, fontSize: 12, flex: 1, textAlign: "right" }}>{item.degree}</Text>
-                      <Text style={{ color: palette.muted, fontFamily: body, fontSize: 10 }}>{item.period}</Text>
+                      <Text style={{ color: palette.ink, fontFamily: bold, fontSize: S(12), flex: 1, textAlign: "right" }}>{item.degree}</Text>
+                      <Text style={{ color: palette.muted, fontFamily: body, fontSize: S(10) }}>{item.period}</Text>
                     </View>
-                    <Text style={{ color: palette.muted, fontFamily: body, fontSize: 11, textAlign: "right" }}>{item.institution}</Text>
+                    <Text style={{ color: palette.muted, fontFamily: body, fontSize: S(11), textAlign: "right" }}>{item.institution}</Text>
                   </View>
                 ))}
               </View>
@@ -174,16 +208,16 @@ export default function PreviewScreen() {
 
             {resume.skills.length ? (
               <View style={{ gap: 8 }}>
-                <Text style={{ color: accent, fontFamily: bold, fontSize: 15, textAlign: "right" }}>المهارات</Text>
+                <Text style={{ color: accent, fontFamily: bold, fontSize: S(15), textAlign: "right" }}>المهارات</Text>
                 <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 6 }}>
-                  {resume.skills.map((skill, index) => <Text key={`${skill}-${index}`} style={{ overflow: "hidden", color: accent, backgroundColor: accentSoft, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4, fontFamily: medium, fontSize: 10 }}>{skill}</Text>)}
+                  {resume.skills.map((skill, index) => <Text key={`${skill}-${index}`} style={{ overflow: "hidden", color: accent, backgroundColor: accentSoft, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4, fontFamily: medium, fontSize: S(10) }}>{skill}</Text>)}
                 </View>
               </View>
             ) : null}
 
             {resume.documentImages.length ? (
               <View style={{ gap: 10 }}>
-                <Text style={{ color: accent, fontFamily: bold, fontSize: 15, textAlign: "right" }}>المرفقات</Text>
+                <Text style={{ color: accent, fontFamily: bold, fontSize: S(15), textAlign: "right" }}>المرفقات</Text>
                 <View style={{ gap: 24 }}>
                   {resume.documentImages.map((uri) => (
                     <DocImage key={uri} uri={uri} />

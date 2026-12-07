@@ -1,3 +1,4 @@
+import { resolveAccent, sanitizeFontScale } from "./cv-appearance";
 import type { ResumeDocument } from "./cv-types";
 
 function escapeHtml(value: string): string {
@@ -19,9 +20,11 @@ export interface ResumeHtmlAssets {
 }
 
 export function buildResumeHtml(resume: ResumeDocument, assets?: ResumeHtmlAssets): string {
-  const classic = resume.template === "classic";
-  const accent = classic ? "#17324D" : "#9A4F4A";
-  const accentSoft = classic ? "#E8EEF2" : "#F9E9E1";
+  const preset = resolveAccent(resume);
+  const accent = preset.accent;
+  const accentSoft = preset.soft;
+  const scale = sanitizeFontScale(resume.fontScale);
+  const fs = (px: number) => `${Math.round(px * scale * 10) / 10}px`;
   const contact = [resume.city, resume.phone, resume.email].filter((value) => value.trim()).map(text).join("　•　");
   const summary = text(resume.summary);
   const skills = resume.skills.map((skill) => skill.trim()).filter(Boolean);
@@ -50,25 +53,25 @@ export function buildResumeHtml(resume: ResumeDocument, assets?: ResumeHtmlAsset
 <style>
   @page { size: A4; margin: 18mm 16mm; }
   * { box-sizing: border-box; }
-  body { color: #332824; font: 14px/1.8 Tajawal, "Noto Naskh Arabic", Arial, sans-serif; direction: rtl; margin: 0; }
+  body { color: #332824; font: ${fs(14)}/1.8 Tajawal, "Noto Naskh Arabic", Arial, sans-serif; direction: rtl; margin: 0; }
   header { border-bottom: 3px solid ${accent}; padding: 0 0 16px; margin-bottom: 22px; }
   .head-row { display: flex; align-items: center; gap: 16px; }
   .head-text { flex: 1; }
   .photo { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: 2px solid ${accentSoft}; }
   .attachments { page-break-before: always; }
   .doc-page { display: block; width: 100%; margin: 0 0 10mm; border: 1px solid #E5DDD6; page-break-inside: avoid; }
-  h1 { color: ${accent}; font-size: 28px; line-height: 1.35; margin: 0 0 5px; }
-  .role { color: #66554E; font-size: 17px; font-weight: 600; margin-bottom: 8px; }
-  .contact { color: #776860; font-size: 11px; }
+  h1 { color: ${accent}; font-size: ${fs(28)}; line-height: 1.35; margin: 0 0 5px; }
+  .role { color: #66554E; font-size: ${fs(17)}; font-weight: 600; margin-bottom: 8px; }
+  .contact { color: #776860; font-size: ${fs(11)}; }
   .summary { background: ${accentSoft}; border-radius: 10px; padding: 12px 15px; margin: 18px 0 22px; }
-  h2 { color: ${accent}; font-size: 16px; border-right: 3px solid ${accent}; padding-right: 9px; margin: 22px 0 9px; }
+  h2 { color: ${accent}; font-size: ${fs(16)}; border-right: 3px solid ${accent}; padding-right: 9px; margin: 22px 0 9px; }
   .entry { margin: 0 0 13px; page-break-inside: avoid; }
   .entry-head { display: flex; justify-content: space-between; gap: 16px; }
-  .entry-head strong { font-size: 14px; }
-  .entry-head span, .sub { color: #776860; font-size: 12px; }
+  .entry-head strong { font-size: ${fs(14)}; }
+  .entry-head span, .sub { color: #776860; font-size: ${fs(12)}; }
   p { margin: 4px 0 0; white-space: normal; }
   .skills { display: flex; flex-wrap: wrap; gap: 7px; }
-  .skill { background: ${accentSoft}; color: ${accent}; border-radius: 20px; padding: 3px 10px; font-size: 12px; }
+  .skill { background: ${accentSoft}; color: ${accent}; border-radius: 20px; padding: 3px 10px; font-size: ${fs(12)}; }
   .empty { color: #887A72; }
 </style>
 </head>
