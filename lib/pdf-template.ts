@@ -11,7 +11,14 @@ function escapeHtml(value: string): string {
 
 const text = (value: string | undefined) => (value?.trim() ? escapeHtml(value.trim()) : "");
 
-export function buildResumeHtml(resume: ResumeDocument): string {
+export interface ResumeHtmlAssets {
+  /** Personal photo as a data URL; falls back to the stored file URI. */
+  photo?: string;
+  /** Attachment page images as data URLs, in the same order as resume.documentImages. */
+  documents?: string[];
+}
+
+export function buildResumeHtml(resume: ResumeDocument, assets?: ResumeHtmlAssets): string {
   const classic = resume.template === "classic";
   const accent = classic ? "#17324D" : "#9A4F4A";
   const accentSoft = classic ? "#E8EEF2" : "#F9E9E1";
@@ -31,6 +38,9 @@ export function buildResumeHtml(resume: ResumeDocument): string {
     )
     .join("");
 
+  const photoSrc = assets?.photo ?? resume.photoUri ?? "";
+  const documentSrcs = resume.documentImages.map((uri, index) => assets?.documents?.[index] ?? uri);
+
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -42,6 +52,11 @@ export function buildResumeHtml(resume: ResumeDocument): string {
   * { box-sizing: border-box; }
   body { color: #332824; font: 14px/1.8 Tajawal, "Noto Naskh Arabic", Arial, sans-serif; direction: rtl; margin: 0; }
   header { border-bottom: 3px solid ${accent}; padding: 0 0 16px; margin-bottom: 22px; }
+  .head-row { display: flex; align-items: center; gap: 16px; }
+  .head-text { flex: 1; }
+  .photo { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: 2px solid ${accentSoft}; }
+  .attachments { page-break-before: always; }
+  .doc-page { display: block; width: 100%; margin: 0 0 10px; border: 1px solid #E5DDD6; page-break-inside: avoid; }
   h1 { color: ${accent}; font-size: 28px; line-height: 1.35; margin: 0 0 5px; }
   .role { color: #66554E; font-size: 17px; font-weight: 600; margin-bottom: 8px; }
   .contact { color: #776860; font-size: 11px; }
@@ -59,15 +74,21 @@ export function buildResumeHtml(resume: ResumeDocument): string {
 </head>
 <body>
   <header>
-    <h1>${text(resume.fullName) || "اسمك هنا"}</h1>
-    <div class="role">${text(resume.jobTitle) || "المسمى الوظيفي"}</div>
-    ${contact ? `<div class="contact">${contact}</div>` : ""}
+    <div class="head-row">
+      ${photoSrc ? `<img class="photo" src="${photoSrc}" alt="" />` : ""}
+      <div class="head-text">
+        <h1>${text(resume.fullName) || "اسمك هنا"}</h1>
+        <div class="role">${text(resume.jobTitle) || "المسمى الوظيفي"}</div>
+        ${contact ? `<div class="contact">${contact}</div>` : ""}
+      </div>
+    </div>
   </header>
   ${summary ? `<section class="summary">${summary.replace(/\n/g, "<br>")}</section>` : ""}
   ${experiences ? `<section><h2>الخبرات المهنية</h2>${experiences}</section>` : ""}
   ${education ? `<section><h2>التعليم</h2>${education}</section>` : ""}
   ${skills.length ? `<section><h2>المهارات</h2><div class="skills">${skills.map((skill) => `<span class="skill">${escapeHtml(skill)}</span>`).join("")}</div></section>` : ""}
   ${!summary && !experiences && !education && !skills.length ? `<p class="empty">أضف تفاصيلك في التطبيق لتظهر هنا.</p>` : ""}
+  ${documentSrcs.length ? `<section class="attachments"><h2>المرفقات</h2>${documentSrcs.map((src) => `<img class="doc-page" src="${src}" alt="" />`).join("")}</section>` : ""}
 </body>
 </html>`;
 }

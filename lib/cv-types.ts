@@ -24,6 +24,8 @@ export interface ResumeDocument {
   phone: string;
   city: string;
   summary: string;
+  photoUri: string | null;
+  documentImages: string[];
   experiences: ExperienceEntry[];
   education: EducationEntry[];
   skills: string[];
@@ -52,6 +54,8 @@ export function createBlankResume(): ResumeDocument {
     phone: "",
     city: "",
     summary: "",
+    photoUri: null,
+    documentImages: [],
     experiences: [],
     education: [],
     skills: [],
@@ -79,6 +83,8 @@ export function hasResumeContent(resume: ResumeDocument): boolean {
       resume.phone.trim() ||
       resume.city.trim() ||
       resume.summary.trim() ||
+      resume.photoUri ||
+      resume.documentImages.length ||
       resume.experiences.length ||
       resume.education.length ||
       resume.skills.length,

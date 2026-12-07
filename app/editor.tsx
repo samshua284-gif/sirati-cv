@@ -1,10 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 
 import { ScreenContainer } from "@/components/screen-container";
+import { PdfConverter } from "@/components/cv/pdf-converter";
 import { Card, Field, palette, PrimaryButton, ProgressBar, SectionLabel } from "@/components/cv/ui";
+import { deleteFile, persistPickedFile, readFileBase64, saveJpegDataUrl } from "@/lib/cv-files";
 import { useResume } from "@/lib/cv-context";
 
 const body = "Tajawal_400Regular";
@@ -40,6 +44,89 @@ export default function EditorScreen() {
   const commitSkills = () => {
     updateResume({ skills: skillsText.split(/[,،]/).map((item) => item.trim()).filter(Boolean) });
     setSkillsDraft(null);
+  };
+
+  const [attachNote, setAttachNote] = useState("");
+  const [pendingPdf, setPendingPdf] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingPdf) return;
+    const timer = setTimeout(() => {
+      setPendingPdf(null);
+      setAttachNote("استغرق التحويل وقتًا طويلًا. جرّب ملفًا أصغر.");
+    }, 90000);
+    return () => clearTimeout(timer);
+  }, [pendingPdf]);
+
+  const pickPhoto = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError("نحتاج إذن الوصول إلى الصور لاختيار صورتك الشخصية.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.9,
+    });
+    if (result.canceled || !result.assets?.length) return;
+    try {
+      const saved = await persistPickedFile(result.assets[0].uri, "photo", "jpg");
+      if (resume.photoUri) deleteFile(resume.photoUri);
+      setError("");
+      updateResume({ photoUri: saved });
+    } catch {
+      setError("تعذّر حفظ الصورة. حاول مرة ثانية.");
+    }
+  };
+
+  const removePhoto = () => {
+    if (resume.photoUri) deleteFile(resume.photoUri);
+    updateResume({ photoUri: null });
+  };
+
+  const pickPdf = async () => {
+    if (pendingPdf) return;
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "application/pdf",
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || !result.assets?.length) return;
+      setAttachNote("جارٍ تحويل صفحات الملف إلى صور…");
+      const base64 = await readFileBase64(result.assets[0].uri);
+      setPendingPdf(base64);
+    } catch {
+      setAttachNote("تعذّر فتح الملف. تأكد أنه ملف PDF وحاول ثانية.");
+    }
+  };
+
+  const handlePdfDone = async (images: string[]) => {
+    try {
+      const uris: string[] = [];
+      for (const image of images) uris.push(await saveJpegDataUrl(image, "doc"));
+      if (uris.length) {
+        updateResume({ documentImages: [...resume.documentImages, ...uris] });
+        setAttachNote(`أُضيفت ${uris.length} ${uris.length === 1 ? "صفحة" : "صفحات"} إلى مرفقات سيرتك.`);
+      } else {
+        setAttachNote("لم نجد صفحات قابلة للتحويل في هذا الملف.");
+      }
+    } catch {
+      setAttachNote("حدثت مشكلة أثناء حفظ الصور. حاول ثانية.");
+    }
+    setPendingPdf(null);
+  };
+
+  const handlePdfError = () => {
+    setPendingPdf(null);
+    setAttachNote("تعذّر تحويل هذا الملف. تأكد أنه PDF سليم وحاول ثانية.");
+  };
+
+  const removeDocumentImage = (uri: string) => {
+    deleteFile(uri);
+    updateResume({ documentImages: resume.documentImages.filter((item) => item !== uri) });
   };
 
   const goNext = () => {
@@ -107,6 +194,30 @@ export default function EditorScreen() {
 
             {step === 0 ? (
               <Card style={{ gap: 14 }}>
+                <View style={{ gap: 10 }}>
+                  <Text style={{ color: palette.muted, fontFamily: medium, fontSize: 12, textAlign: "right" }}>الصورة الشخصية</Text>
+                  <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 12 }}>
+                    {resume.photoUri ? (
+                      <Image source={{ uri: resume.photoUri }} style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: palette.peachLight }} />
+                    ) : (
+                      <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: palette.peachLight, alignItems: "center", justifyContent: "center" }}>
+                        <Ionicons name="person-outline" size={30} color={palette.clay} />
+                      </View>
+                    )}
+                    <View style={{ flex: 1, gap: 7 }}>
+                      <Pressable accessibilityRole="button" onPress={() => void pickPhoto()} style={{ alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 9, borderRadius: 13, borderWidth: 1, borderColor: palette.clay }}>
+                        <Text style={{ color: palette.clay, fontFamily: medium, fontSize: 13 }}>{resume.photoUri ? "تغيير الصورة" : "إضافة صورة شخصية"}</Text>
+                      </Pressable>
+                      {resume.photoUri ? (
+                        <Pressable accessibilityRole="button" onPress={removePhoto} style={{ alignSelf: "flex-start", paddingHorizontal: 6, paddingVertical: 2 }}>
+                          <Text style={{ color: palette.muted, fontFamily: body, fontSize: 12 }}>إزالة الصورة</Text>
+                        </Pressable>
+                      ) : (
+                        <Text style={{ color: palette.muted, fontFamily: body, fontSize: 11, lineHeight: 17, textAlign: "right" }}>تظهر صورتك في أعلى سيرتك بالمقاس المناسب.</Text>
+                      )}
+                    </View>
+                  </View>
+                </View>
                 <Field label="الاسم الكامل *" placeholder="مثال: نورة أحمد" value={resume.fullName} onChangeText={(fullName) => updateResume({ fullName })} inputProps={{ autoComplete: "name", autoCapitalize: "words", returnKeyType: "next" }} />
                 <Field label="المسمّى الوظيفي *" placeholder="مثال: أخصائية تسويق رقمي" value={resume.jobTitle} onChangeText={(jobTitle) => updateResume({ jobTitle })} inputProps={{ autoCapitalize: "sentences", returnKeyType: "next" }} />
                 <Field label="البريد الإلكتروني" placeholder="name@example.com" value={resume.email} onChangeText={(email) => updateResume({ email })} keyboardType="email-address" inputProps={{ autoCapitalize: "none", autoComplete: "email" }} />
@@ -182,6 +293,26 @@ export default function EditorScreen() {
                     ))}
                   </View>
                 ) : null}
+                <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: palette.border, paddingTop: 14 }}>
+                  <Text style={{ color: palette.ink, fontFamily: bold, fontSize: 15, textAlign: "right" }}>مرفقات PDF</Text>
+                  <Text style={{ color: palette.muted, fontFamily: body, fontSize: 13, lineHeight: 20, textAlign: "right" }}>
+                    ارفع شهاداتك أو مستنداتك كملف PDF، وستتحول صفحاته تلقائيًا إلى صور تُضاف في نهاية سيرتك.
+                  </Text>
+                  <PrimaryButton label={pendingPdf ? "جارٍ تحويل الصفحات…" : "رفع ملف PDF"} icon="document-attach-outline" tone="outline" onPress={() => void pickPdf()} />
+                  {resume.documentImages.length ? (
+                    <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 9 }}>
+                      {resume.documentImages.map((uri) => (
+                        <View key={uri} style={{ width: 62 }}>
+                          <Image source={{ uri }} style={{ width: 62, height: 84, borderRadius: 9, borderWidth: 1, borderColor: palette.border, backgroundColor: "#F5F1EC" }} resizeMode="cover" />
+                          <Pressable accessibilityRole="button" accessibilityLabel="حذف الصفحة" onPress={() => removeDocumentImage(uri)} style={{ position: "absolute", top: -6, left: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: palette.clay, alignItems: "center", justifyContent: "center" }}>
+                            <Ionicons name="close" size={13} color={palette.white} />
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                  {attachNote ? <Text style={{ color: palette.green, fontFamily: medium, fontSize: 12, lineHeight: 19, textAlign: "right" }}>{attachNote}</Text> : null}
+                </View>
                 <View style={{ padding: 14, borderRadius: 16, backgroundColor: "#F3F5EE", gap: 4 }}>
                   <Text style={{ color: palette.green, fontFamily: bold, fontSize: 14 }}>نصيحة صغيرة</Text>
                   <Text style={{ color: palette.ink, fontFamily: body, fontSize: 13, lineHeight: 21, textAlign: "right" }}>
@@ -202,6 +333,7 @@ export default function EditorScreen() {
           </View>
         </View>
       </KeyboardAvoidingView>
+      {pendingPdf ? <PdfConverter pdfBase64={pendingPdf} onDone={(images) => void handlePdfDone(images)} onError={handlePdfError} /> : null}
     </ScreenContainer>
   );
 }

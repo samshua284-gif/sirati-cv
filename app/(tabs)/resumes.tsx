@@ -1,8 +1,9 @@
 import { useRouter } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { Card, PageIntro, palette, PrimaryButton, ProgressBar, SectionLabel } from "@/components/cv/ui";
+import { deleteResumeFiles } from "@/lib/cv-files";
 import { useResume } from "@/lib/cv-context";
 
 const body = "Tajawal_400Regular";
@@ -11,7 +12,22 @@ const bold = "Tajawal_700Bold";
 
 export default function ResumesScreen() {
   const router = useRouter();
-  const { resume, hasContent, progress } = useResume();
+  const { resume, hasContent, progress, resetResume } = useResume();
+
+  const startNewResume = () => {
+    Alert.alert("بدء سيرة جديدة؟", "ستُحذف مسودتك الحالية من هذا الجهاز — بما فيها الصورة الشخصية والمرفقات — وتبدأ سيرة فارغة.", [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "بدء سيرة جديدة",
+        style: "destructive",
+        onPress: () => {
+          deleteResumeFiles(resume);
+          resetResume();
+          router.push("/editor");
+        },
+      },
+    ]);
+  };
   const sectionsFilled = [
     Boolean(resume.fullName.trim() && resume.jobTitle.trim()),
     resume.experiences.some((item) => item.title.trim()),
@@ -46,6 +62,7 @@ export default function ResumesScreen() {
             </View>
             <PrimaryButton label="متابعة التحرير" icon="create-outline" onPress={() => router.push("/editor")} />
             <PrimaryButton label="معاينة السيرة" icon="eye-outline" tone="outline" onPress={() => router.push("/preview")} />
+            <PrimaryButton label="كتابة سيرة جديدة" icon="add-circle-outline" tone="outline" onPress={startNewResume} />
           </Card>
         ) : (
           <Card style={{ alignItems: "center", gap: 12, paddingVertical: 30 }}>

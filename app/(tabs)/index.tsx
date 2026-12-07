@@ -1,8 +1,9 @@
 import { useRouter } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { BrandMark, Card, palette, PrimaryButton, ProgressBar, SectionLabel } from "@/components/cv/ui";
+import { deleteResumeFiles } from "@/lib/cv-files";
 import { useResume } from "@/lib/cv-context";
 
 const body = "Tajawal_400Regular";
@@ -11,7 +12,22 @@ const bold = "Tajawal_700Bold";
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { resume, ready, progress, hasContent } = useResume();
+  const { resume, ready, progress, hasContent, resetResume } = useResume();
+
+  const startNewResume = () => {
+    Alert.alert("بدء سيرة جديدة؟", "ستُحذف مسودتك الحالية من هذا الجهاز — بما فيها الصورة الشخصية والمرفقات — وتبدأ سيرة فارغة.", [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "بدء سيرة جديدة",
+        style: "destructive",
+        onPress: () => {
+          deleteResumeFiles(resume);
+          resetResume();
+          router.push("/editor");
+        },
+      },
+    ]);
+  };
 
   return (
     <ScreenContainer containerClassName="bg-[#FBF8F4]" safeAreaClassName="bg-[#FBF8F4]">
@@ -46,6 +62,11 @@ export default function HomeScreen() {
               onPress={() => router.push("/editor")}
             />
           </View>
+          {hasContent ? (
+            <View style={{ alignSelf: "flex-start" }}>
+              <PrimaryButton label="سيرة جديدة" icon="add-circle-outline" tone="outline" onPress={startNewResume} />
+            </View>
+          ) : null}
           <View style={{ position: "absolute", left: -20, bottom: -34, opacity: 0.1 }}>
             <BrandMark size={140} />
           </View>

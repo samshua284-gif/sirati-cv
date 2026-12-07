@@ -1,14 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { Card, PageIntro, palette, PrimaryButton, SectionLabel } from "@/components/cv/ui";
+import { readFileBase64 } from "@/lib/cv-files";
 import { useResume } from "@/lib/cv-context";
-import { buildResumeHtml } from "@/lib/pdf-template";
+import { buildResumeHtml, type ResumeHtmlAssets } from "@/lib/pdf-template";
 
 const body = "Tajawal_400Regular";
 const medium = "Tajawal_500Medium";
@@ -28,7 +29,20 @@ export default function PreviewScreen() {
     setExporting(true);
     setMessage("");
     try {
-      const html = buildResumeHtml(resume);
+      // Inline the photo and attachment pages as data URLs so the printed PDF
+      // carries them reliably, without depending on local-file access in print.
+      let assets: ResumeHtmlAssets | undefined;
+      try {
+        const photo = resume.photoUri ? `data:image/jpeg;base64,${await readFileBase64(resume.photoUri)}` : undefined;
+        const documents: string[] = [];
+        for (const uri of resume.documentImages) {
+          documents.push(`data:image/jpeg;base64,${await readFileBase64(uri)}`);
+        }
+        assets = { photo, documents };
+      } catch {
+        assets = undefined;
+      }
+      const html = buildResumeHtml(resume, assets);
       if (Platform.OS === "web") {
         await Print.printAsync({ html });
         setMessage("من نافذة الطباعة اختر «حفظ كـ PDF» لتنزيل نسختك.");
@@ -87,12 +101,19 @@ export default function PreviewScreen() {
 
         <View style={{ backgroundColor: "#EAE4DE", padding: 12, borderRadius: 23 }}>
           <View style={{ minHeight: 450, backgroundColor: palette.white, borderRadius: 12, padding: 20, gap: 14, borderTopWidth: 4, borderTopColor: accent }}>
-            <View style={{ paddingBottom: 13, borderBottomWidth: 1, borderBottomColor: palette.border, gap: 5 }}>
-              <Text style={{ color: accent, fontFamily: bold, fontSize: 25, textAlign: "right" }}>{resume.fullName.trim() || "اسمك هنا"}</Text>
-              <Text style={{ color: palette.ink, fontFamily: medium, fontSize: 16, textAlign: "right" }}>{resume.jobTitle.trim() || "المسمّى الوظيفي"}</Text>
-              <Text style={{ color: palette.muted, fontFamily: body, fontSize: 11, textAlign: "right" }}>
-                {[resume.city, resume.phone, resume.email].filter((value) => value.trim()).join("  •  ") || "المدينة  •  الجوال  •  البريد الإلكتروني"}
-              </Text>
+            <View style={{ paddingBottom: 13, borderBottomWidth: 1, borderBottomColor: palette.border }}>
+              <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 12 }}>
+                {resume.photoUri ? (
+                  <Image source={{ uri: resume.photoUri }} style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: accentSoft }} />
+                ) : null}
+                <View style={{ flex: 1, gap: 5 }}>
+                  <Text style={{ color: accent, fontFamily: bold, fontSize: 25, textAlign: "right" }}>{resume.fullName.trim() || "اسمك هنا"}</Text>
+                  <Text style={{ color: palette.ink, fontFamily: medium, fontSize: 16, textAlign: "right" }}>{resume.jobTitle.trim() || "المسمّى الوظيفي"}</Text>
+                  <Text style={{ color: palette.muted, fontFamily: body, fontSize: 11, textAlign: "right" }}>
+                    {[resume.city, resume.phone, resume.email].filter((value) => value.trim()).join("  •  ") || "المدينة  •  الجوال  •  البريد الإلكتروني"}
+                  </Text>
+                </View>
+              </View>
             </View>
 
             {resume.summary.trim() ? (
@@ -138,6 +159,15 @@ export default function PreviewScreen() {
                 <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 6 }}>
                   {resume.skills.map((skill, index) => <Text key={`${skill}-${index}`} style={{ overflow: "hidden", color: accent, backgroundColor: accentSoft, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4, fontFamily: medium, fontSize: 10 }}>{skill}</Text>)}
                 </View>
+              </View>
+            ) : null}
+
+            {resume.documentImages.length ? (
+              <View style={{ gap: 8 }}>
+                <Text style={{ color: accent, fontFamily: bold, fontSize: 15, textAlign: "right" }}>المرفقات</Text>
+                {resume.documentImages.map((uri) => (
+                  <Image key={uri} source={{ uri }} style={{ width: "100%", aspectRatio: 0.707, borderRadius: 8, backgroundColor: "#F5F1EC" }} resizeMode="contain" />
+                ))}
               </View>
             ) : null}
           </View>

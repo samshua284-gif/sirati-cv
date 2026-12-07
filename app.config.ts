@@ -107,6 +107,12 @@ const config: ExpoConfig = {
   plugins: [
     "expo-asset",
     "expo-image",
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "اسمح لتطبيق سيرتي بالوصول إلى صورك لاختيار صورتك الشخصية وإضافتها إلى سيرتك الذاتية.",
+      },
+    ],
     "expo-router",
     "expo-sharing",
     [

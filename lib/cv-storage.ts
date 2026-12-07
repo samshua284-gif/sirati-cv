@@ -14,6 +14,10 @@ export async function loadResume(): Promise<ResumeDocument> {
     return {
       ...blank,
       ...parsed,
+      photoUri: typeof parsed.photoUri === "string" ? parsed.photoUri : null,
+      documentImages: Array.isArray(parsed.documentImages)
+        ? parsed.documentImages.filter((item): item is string => typeof item === "string")
+        : [],
       experiences: Array.isArray(parsed.experiences) ? parsed.experiences : [],
       education: Array.isArray(parsed.education) ? parsed.education : [],
       skills: Array.isArray(parsed.skills) ? parsed.skills : [],
