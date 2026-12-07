@@ -9,7 +9,7 @@ import * as ImagePicker from "expo-image-picker";
 import { ScreenContainer } from "@/components/screen-container";
 import { PdfConverter } from "@/components/cv/pdf-converter";
 import { Card, Field, palette, PrimaryButton, ProgressBar, SectionLabel } from "@/components/cv/ui";
-import { deleteFile, persistPickedFile, readFileBase64, saveJpegDataUrl } from "@/lib/cv-files";
+import { deleteFile, persistPickedFile, saveJpegDataUrl } from "@/lib/cv-files";
 import { useResume } from "@/lib/cv-context";
 
 const body = "Tajawal_400Regular";
@@ -48,23 +48,33 @@ export default function EditorScreen() {
   };
 
   const [attachNote, setAttachNote] = useState("");
-  const [pendingPdf, setPendingPdf] = useState<string | null>(null);
+  const [pendingPdfUri, setPendingPdfUri] = useState<string | null>(null);
   const [convertProgress, setConvertProgress] = useState<{ received: number; total: number } | null>(null);
   const convertedUrisRef = useRef<string[]>([]);
   const convertAddedRef = useRef(0);
+  const pendingTempRef = useRef<string | null>(null);
+
+  const clearPending = () => {
+    if (pendingTempRef.current) {
+      deleteFile(pendingTempRef.current);
+      pendingTempRef.current = null;
+    }
+    setPendingPdfUri(null);
+    setConvertProgress(null);
+  };
 
   // Idle timeout: a conversion counts as stuck only when no new page has
   // arrived for a while — a big file may take minutes but keeps progressing,
   // and the pages that already arrived stay saved either way.
   useEffect(() => {
-    if (!pendingPdf) return;
+    if (!pendingPdfUri) return;
     const timer = setTimeout(() => {
-      setPendingPdf(null);
-      setConvertProgress(null);
+      clearPending();
       setAttachNote("توقّف التحويل في المنتصف. الصفحات التي اكتملت محفوظة في مرفقاتك، وإن بقيت صفحات قسّم الملف وارفعه على دفعتين.");
     }, 150000);
     return () => clearTimeout(timer);
-  }, [pendingPdf, convertProgress]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPdfUri, convertProgress]);
 
   const pickPhoto = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -103,7 +113,7 @@ export default function EditorScreen() {
   };
 
   const pickPdf = async () => {
-    if (pendingPdf) return;
+    if (pendingPdfUri) return;
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: "application/pdf",
@@ -115,8 +125,11 @@ export default function EditorScreen() {
       convertedUrisRef.current = [...resume.documentImages];
       convertAddedRef.current = 0;
       setConvertProgress({ received: 0, total: 0 });
-      const base64 = await readFileBase64(result.assets[0].uri);
-      setPendingPdf(base64);
+      // Persist the pick first: the converter reads the file directly from
+      // disk instead of receiving it as one giant in-memory string.
+      const savedUri = await persistPickedFile(result.assets[0].uri, "upload", "pdf");
+      pendingTempRef.current = savedUri;
+      setPendingPdfUri(savedUri);
     } catch {
       setConvertProgress(null);
       setAttachNote("تعذّر فتح الملف. تأكد أنه ملف PDF وحاول ثانية.");
@@ -137,8 +150,7 @@ export default function EditorScreen() {
 
   const handlePdfDone = () => {
     const added = convertAddedRef.current;
-    setPendingPdf(null);
-    setConvertProgress(null);
+    clearPending();
     setAttachNote(
       added
         ? `اكتمل التحويل: أُضيفت ${added} ${added === 1 ? "صفحة" : "صفحات"} إلى مرفقات سيرتك.`
@@ -147,8 +159,7 @@ export default function EditorScreen() {
   };
 
   const handlePdfError = () => {
-    setPendingPdf(null);
-    setConvertProgress(null);
+    clearPending();
     setAttachNote("تعذّر تحويل هذا الملف. تأكد أنه PDF سليم وحاول ثانية.");
   };
 
@@ -326,7 +337,7 @@ export default function EditorScreen() {
                   <Text style={{ color: palette.muted, fontFamily: body, fontSize: 13, lineHeight: 20, textAlign: "right" }}>
                     ارفع شهاداتك أو مستنداتك كملف PDF، وستتحول صفحاته تلقائيًا إلى صور تُضاف في نهاية سيرتك.
                   </Text>
-                  <PrimaryButton label={pendingPdf ? "جارٍ تحويل الصفحات…" : "رفع ملف PDF"} icon="document-attach-outline" tone="outline" onPress={() => void pickPdf()} />
+                  <PrimaryButton label={pendingPdfUri ? "جارٍ تحويل الصفحات…" : "رفع ملف PDF"} icon="document-attach-outline" tone="outline" onPress={() => void pickPdf()} />
                   {resume.documentImages.length ? (
                     <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 9 }}>
                       {resume.documentImages.map((uri) => (
@@ -339,7 +350,7 @@ export default function EditorScreen() {
                       ))}
                     </View>
                   ) : null}
-                  {pendingPdf ? (
+                  {pendingPdfUri ? (
                     <Text style={{ color: palette.green, fontFamily: medium, fontSize: 12, lineHeight: 19, textAlign: "right" }}>
                       {convertProgress && convertProgress.received
                         ? `جارٍ التحويل… وصلت ${convertProgress.received}${convertProgress.total ? ` من ${convertProgress.total}` : ""} صفحات حتى الآن.`
@@ -369,7 +380,7 @@ export default function EditorScreen() {
           </View>
         </View>
       </KeyboardAvoidingView>
-      {pendingPdf ? <PdfConverter pdfBase64={pendingPdf} onPage={(image, index, total) => void handlePdfPage(image, index, total)} onDone={handlePdfDone} onError={handlePdfError} /> : null}
+      {pendingPdfUri ? <PdfConverter pdfUri={pendingPdfUri} onPage={(image, index, total) => void handlePdfPage(image, index, total)} onDone={handlePdfDone} onError={handlePdfError} /> : null}
     </ScreenContainer>
   );
 }

@@ -5,7 +5,8 @@ import { WebView } from "react-native-webview";
 import { buildPdfConverterHtml } from "@/lib/pdfjs-html";
 
 type PdfConverterProps = {
-  pdfBase64: string;
+  /** file:// URI of the persisted PDF copy; the page fetches it directly. */
+  pdfUri: string;
   /** Fires once per converted page, in order, as soon as the page is ready. */
   onPage: (image: string, index: number, total: number) => void;
   onDone: () => void;
@@ -17,7 +18,7 @@ type PdfConverterProps = {
  * (pdf.js inside a WebView) and streams each page back as it finishes.
  * Mount it only while a conversion is pending; unmount when it settles.
  */
-export function PdfConverter({ pdfBase64, onPage, onDone, onError }: PdfConverterProps) {
+export function PdfConverter({ pdfUri, onPage, onDone, onError }: PdfConverterProps) {
   const settled = useRef(false);
   const settle = (action: () => void) => {
     if (settled.current) return;
@@ -29,7 +30,10 @@ export function PdfConverter({ pdfBase64, onPage, onDone, onError }: PdfConverte
     <View pointerEvents="none" style={{ position: "absolute", left: 0, bottom: 0, width: 2, height: 2, opacity: 0.02 }}>
       <WebView
         originWhitelist={["*"]}
-        source={{ html: buildPdfConverterHtml(pdfBase64) }}
+        allowFileAccess
+        allowFileAccessFromFileURLs
+        allowUniversalAccessFromFileURLs
+        source={{ html: buildPdfConverterHtml(pdfUri) }}
         onMessage={(event) => {
           try {
             const data = JSON.parse(event.nativeEvent.data) as {

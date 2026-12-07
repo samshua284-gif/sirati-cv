@@ -2,14 +2,13 @@ import { PDF_LIB_SOURCE } from "./pdfjs/pdf-lib";
 import { PDF_WORKER_SOURCE } from "./pdfjs/pdf-worker";
 
 // Builds the self-contained converter page that runs inside a hidden WebView.
-// pdf.js is bundled with the app, so conversion happens fully on the device:
-// the picked PDF (as base64) goes in, and one JPEG data URL per page streams
-// out through ReactNativeWebView.postMessage as each page finishes — a big
-// file therefore makes progress page by page instead of one giant message.
-//
-// Each rendered page is also trimmed: scanned pages often hold a small card
-// in a sea of white, so the white margins are cropped away (with a small
-// safety padding) and the attachment shows its content, not blank paper.
+// pdf.js is bundled with the app, so conversion happens fully on the device.
+// The PDF itself is NOT passed through this page's markup: the page fetches
+// it straight from the app's files (a file:// URI), so a large PDF never
+// balloons into a giant base64 string crossing the bridge several times
+// over — that transport was what stalled big files before the first page.
+// One JPEG per page streams out through ReactNativeWebView.postMessage as
+// each page finishes, and each page's white margins are trimmed away.
 
 const MAX_PAGES = 10;
 const TARGET_WIDTH = 1000;
@@ -17,7 +16,7 @@ const TARGET_WIDTH = 1000;
 const libSource = PDF_LIB_SOURCE.replace(/<\/script/gi, "<\\/script");
 const workerLiteral = JSON.stringify(PDF_WORKER_SOURCE).replace(/<\/script/gi, "<\\/script");
 
-export function buildPdfConverterHtml(pdfBase64: string): string {
+export function buildPdfConverterHtml(pdfUri: string): string {
   return `<!doctype html>
 <html><head><meta charset="utf-8" /></head><body>
 <script>${libSource}</script>
@@ -67,12 +66,15 @@ export function buildPdfConverterHtml(pdfBase64: string): string {
   try {
     var workerBlob = new Blob([${workerLiteral}], { type: "text/javascript" });
     pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(workerBlob);
-    var binary = atob(${JSON.stringify(pdfBase64)});
-    var bytes = new Uint8Array(binary.length);
-    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    pdfjsLib
-      .getDocument({ data: bytes })
-      .promise.then(function (pdf) {
+    fetch(${JSON.stringify(pdfUri)})
+      .then(function (response) {
+        if (!response.ok) throw new Error("could not read the PDF file");
+        return response.arrayBuffer();
+      })
+      .then(function (buffer) {
+        return pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+      })
+      .then(function (pdf) {
         var total = Math.min(pdf.numPages, ${MAX_PAGES});
         var chain = Promise.resolve();
         function renderPage(n) {
