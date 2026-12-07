@@ -8,6 +8,8 @@ import * as ImagePicker from "expo-image-picker";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { PdfConverter } from "@/components/cv/pdf-converter";
+import { PhotoCropper, type PhotoSource } from "@/components/cv/photo-cropper";
+import type { CropRect } from "@/lib/photo-crop-math";
 import { Card, Field, palette, PrimaryButton, ProgressBar, SectionLabel } from "@/components/cv/ui";
 import { deleteFile, persistPickedFile, saveJpegDataUrl } from "@/lib/cv-files";
 import { useResume } from "@/lib/cv-context";
@@ -49,6 +51,7 @@ export default function EditorScreen() {
 
   const [attachNote, setAttachNote] = useState("");
   const [pendingPdfUri, setPendingPdfUri] = useState<string | null>(null);
+  const [cropSource, setCropSource] = useState<PhotoSource | null>(null);
   const [convertProgress, setConvertProgress] = useState<{ received: number; total: number } | null>(null);
   const convertedUrisRef = useRef<string[]>([]);
   const convertAddedRef = useRef(0);
@@ -88,23 +91,38 @@ export default function EditorScreen() {
     });
     if (result.canceled || !result.assets?.length) return;
     try {
-      // No device crop screen: the pick applies immediately, with no
-      // pinch-zoom limits and no missing confirm button. We only normalize
-      // the image (max 900px wide, JPEG) — the CV frames it as a circle
-      // with cover-fit, so no manual cropping is needed.
+      // Normalize first (orientation baked in, capped at 1600px) so the
+      // cropper's coordinates match the pixels exactly, then let the user
+      // frame the photo in our own editor — nothing is saved until «تم».
       const picked = result.assets[0];
-      const saveOptions = { compress: 0.9, format: ImageManipulator.SaveFormat.JPEG };
+      const saveOptions = { compress: 0.92, format: ImageManipulator.SaveFormat.JPEG };
       const processed =
-        picked.width && picked.width > 900
-          ? await ImageManipulator.manipulateAsync(picked.uri, [{ resize: { width: 900 } }], saveOptions)
+        picked.width && picked.width > 1600
+          ? await ImageManipulator.manipulateAsync(picked.uri, [{ resize: { width: 1600 } }], saveOptions)
           : await ImageManipulator.manipulateAsync(picked.uri, [], saveOptions);
-      const saved = await persistPickedFile(processed.uri, "photo", "jpg");
+      setError("");
+      setCropSource({ uri: processed.uri, width: processed.width, height: processed.height });
+    } catch {
+      setError("تعذّر فتح الصورة. حاول مرة ثانية.");
+    }
+  };
+
+  const handleCropDone = async (rect: CropRect) => {
+    if (!cropSource) return;
+    try {
+      const cropped = await ImageManipulator.manipulateAsync(
+        cropSource.uri,
+        [{ crop: rect }, { resize: { width: 600, height: 600 } }],
+        { compress: 0.9, format: ImageManipulator.SaveFormat.JPEG },
+      );
+      const saved = await persistPickedFile(cropped.uri, "photo", "jpg");
       if (resume.photoUri) deleteFile(resume.photoUri);
       setError("");
       updateResume({ photoUri: saved });
     } catch {
       setError("تعذّر حفظ الصورة. حاول مرة ثانية.");
     }
+    setCropSource(null);
   };
 
   const removePhoto = () => {
@@ -381,6 +399,7 @@ export default function EditorScreen() {
         </View>
       </KeyboardAvoidingView>
       {pendingPdfUri ? <PdfConverter pdfUri={pendingPdfUri} onPage={(image, index, total) => void handlePdfPage(image, index, total)} onDone={handlePdfDone} onError={handlePdfError} /> : null}
+      {cropSource ? <PhotoCropper source={cropSource} onCancel={() => setCropSource(null)} onDone={(rect) => void handleCropDone(rect)} /> : null}
     </ScreenContainer>
   );
 }
