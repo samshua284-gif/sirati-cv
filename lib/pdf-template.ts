@@ -56,7 +56,7 @@ export function buildResumeHtml(resume: ResumeDocument, assets?: ResumeHtmlAsset
   .head-text { flex: 1; }
   .photo { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: 2px solid ${accentSoft}; }
   .attachments { page-break-before: always; }
-  .doc-page { display: block; width: 100%; margin: 0 0 10px; border: 1px solid #E5DDD6; page-break-inside: avoid; }
+  .doc-page { display: block; width: 100%; margin: 0 0 10mm; border: 1px solid #E5DDD6; page-break-inside: avoid; }
   h1 { color: ${accent}; font-size: 28px; line-height: 1.35; margin: 0 0 5px; }
   .role { color: #66554E; font-size: 17px; font-weight: 600; margin-bottom: 8px; }
   .contact { color: #776860; font-size: 11px; }

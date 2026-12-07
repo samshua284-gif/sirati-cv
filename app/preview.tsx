@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -14,6 +14,25 @@ import { buildResumeHtml, type ResumeHtmlAssets } from "@/lib/pdf-template";
 const body = "Tajawal_400Regular";
 const medium = "Tajawal_500Medium";
 const bold = "Tajawal_700Bold";
+
+/** One attachment page at its real aspect ratio, so trimmed pages show no fake white frame. */
+function DocImage({ uri }: { uri: string }) {
+  const [aspect, setAspect] = useState(0.707);
+  useEffect(() => {
+    let active = true;
+    Image.getSize(
+      uri,
+      (width, height) => {
+        if (active && width > 0 && height > 0) setAspect(width / height);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [uri]);
+  return <Image source={{ uri }} style={{ width: "100%", aspectRatio: aspect, borderRadius: 8, backgroundColor: "#F5F1EC" }} resizeMode="cover" />;
+}
 
 export default function PreviewScreen() {
   const router = useRouter();
@@ -163,11 +182,13 @@ export default function PreviewScreen() {
             ) : null}
 
             {resume.documentImages.length ? (
-              <View style={{ gap: 8 }}>
+              <View style={{ gap: 10 }}>
                 <Text style={{ color: accent, fontFamily: bold, fontSize: 15, textAlign: "right" }}>المرفقات</Text>
-                {resume.documentImages.map((uri) => (
-                  <Image key={uri} source={{ uri }} style={{ width: "100%", aspectRatio: 0.707, borderRadius: 8, backgroundColor: "#F5F1EC" }} resizeMode="contain" />
-                ))}
+                <View style={{ gap: 24 }}>
+                  {resume.documentImages.map((uri) => (
+                    <DocImage key={uri} uri={uri} />
+                  ))}
+                </View>
               </View>
             ) : null}
           </View>

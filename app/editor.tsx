@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -48,15 +48,22 @@ export default function EditorScreen() {
 
   const [attachNote, setAttachNote] = useState("");
   const [pendingPdf, setPendingPdf] = useState<string | null>(null);
+  const [convertProgress, setConvertProgress] = useState<{ received: number; total: number } | null>(null);
+  const convertedUrisRef = useRef<string[]>([]);
+  const convertAddedRef = useRef(0);
 
+  // Idle timeout: a conversion counts as stuck only when no new page has
+  // arrived for a while — a big file may take minutes but keeps progressing,
+  // and the pages that already arrived stay saved either way.
   useEffect(() => {
     if (!pendingPdf) return;
     const timer = setTimeout(() => {
       setPendingPdf(null);
-      setAttachNote("استغرق التحويل وقتًا طويلًا. جرّب ملفًا أصغر.");
-    }, 90000);
+      setConvertProgress(null);
+      setAttachNote("توقّف التحويل في المنتصف. الصفحات التي اكتملت محفوظة في مرفقاتك، وإن بقيت صفحات قسّم الملف وارفعه على دفعتين.");
+    }, 150000);
     return () => clearTimeout(timer);
-  }, [pendingPdf]);
+  }, [pendingPdf, convertProgress]);
 
   const pickPhoto = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -96,31 +103,43 @@ export default function EditorScreen() {
       });
       if (result.canceled || !result.assets?.length) return;
       setAttachNote("جارٍ تحويل صفحات الملف إلى صور…");
+      convertedUrisRef.current = [...resume.documentImages];
+      convertAddedRef.current = 0;
+      setConvertProgress({ received: 0, total: 0 });
       const base64 = await readFileBase64(result.assets[0].uri);
       setPendingPdf(base64);
     } catch {
+      setConvertProgress(null);
       setAttachNote("تعذّر فتح الملف. تأكد أنه ملف PDF وحاول ثانية.");
     }
   };
 
-  const handlePdfDone = async (images: string[]) => {
+  const handlePdfPage = async (image: string, _index: number, total: number) => {
     try {
-      const uris: string[] = [];
-      for (const image of images) uris.push(await saveJpegDataUrl(image, "doc"));
-      if (uris.length) {
-        updateResume({ documentImages: [...resume.documentImages, ...uris] });
-        setAttachNote(`أُضيفت ${uris.length} ${uris.length === 1 ? "صفحة" : "صفحات"} إلى مرفقات سيرتك.`);
-      } else {
-        setAttachNote("لم نجد صفحات قابلة للتحويل في هذا الملف.");
-      }
+      const uri = await saveJpegDataUrl(image, "doc");
+      convertedUrisRef.current = [...convertedUrisRef.current, uri];
+      convertAddedRef.current += 1;
+      updateResume({ documentImages: convertedUrisRef.current });
+      setConvertProgress((current) => ({ received: (current?.received ?? 0) + 1, total: total || current?.total || 0 }));
     } catch {
-      setAttachNote("حدثت مشكلة أثناء حفظ الصور. حاول ثانية.");
+      // A single failed page must not kill the rest of the conversion.
     }
+  };
+
+  const handlePdfDone = () => {
+    const added = convertAddedRef.current;
     setPendingPdf(null);
+    setConvertProgress(null);
+    setAttachNote(
+      added
+        ? `اكتمل التحويل: أُضيفت ${added} ${added === 1 ? "صفحة" : "صفحات"} إلى مرفقات سيرتك.`
+        : "لم نجد صفحات قابلة للتحويل في هذا الملف.",
+    );
   };
 
   const handlePdfError = () => {
     setPendingPdf(null);
+    setConvertProgress(null);
     setAttachNote("تعذّر تحويل هذا الملف. تأكد أنه PDF سليم وحاول ثانية.");
   };
 
@@ -311,7 +330,15 @@ export default function EditorScreen() {
                       ))}
                     </View>
                   ) : null}
-                  {attachNote ? <Text style={{ color: palette.green, fontFamily: medium, fontSize: 12, lineHeight: 19, textAlign: "right" }}>{attachNote}</Text> : null}
+                  {pendingPdf ? (
+                    <Text style={{ color: palette.green, fontFamily: medium, fontSize: 12, lineHeight: 19, textAlign: "right" }}>
+                      {convertProgress && convertProgress.received
+                        ? `جارٍ التحويل… وصلت ${convertProgress.received}${convertProgress.total ? ` من ${convertProgress.total}` : ""} صفحات حتى الآن.`
+                        : "جارٍ التحويل… بدأنا بالصفحة الأولى."}
+                    </Text>
+                  ) : attachNote ? (
+                    <Text style={{ color: palette.green, fontFamily: medium, fontSize: 12, lineHeight: 19, textAlign: "right" }}>{attachNote}</Text>
+                  ) : null}
                 </View>
                 <View style={{ padding: 14, borderRadius: 16, backgroundColor: "#F3F5EE", gap: 4 }}>
                   <Text style={{ color: palette.green, fontFamily: bold, fontSize: 14 }}>نصيحة صغيرة</Text>
@@ -333,7 +360,7 @@ export default function EditorScreen() {
           </View>
         </View>
       </KeyboardAvoidingView>
-      {pendingPdf ? <PdfConverter pdfBase64={pendingPdf} onDone={(images) => void handlePdfDone(images)} onError={handlePdfError} /> : null}
+      {pendingPdf ? <PdfConverter pdfBase64={pendingPdf} onPage={(image, index, total) => void handlePdfPage(image, index, total)} onDone={handlePdfDone} onError={handlePdfError} /> : null}
     </ScreenContainer>
   );
 }

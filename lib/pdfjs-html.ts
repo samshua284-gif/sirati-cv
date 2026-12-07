@@ -3,12 +3,16 @@ import { PDF_WORKER_SOURCE } from "./pdfjs/pdf-worker";
 
 // Builds the self-contained converter page that runs inside a hidden WebView.
 // pdf.js is bundled with the app, so conversion happens fully on the device:
-// the picked PDF (as base64) goes in, one JPEG data URL per page comes out
-// through ReactNativeWebView.postMessage. Pages are capped at 10 and rendered
-// at 1100px wide — plenty for a printed A4 attachment page.
+// the picked PDF (as base64) goes in, and one JPEG data URL per page streams
+// out through ReactNativeWebView.postMessage as each page finishes — a big
+// file therefore makes progress page by page instead of one giant message.
+//
+// Each rendered page is also trimmed: scanned pages often hold a small card
+// in a sea of white, so the white margins are cropped away (with a small
+// safety padding) and the attachment shows its content, not blank paper.
 
 const MAX_PAGES = 10;
-const TARGET_WIDTH = 1100;
+const TARGET_WIDTH = 1000;
 
 const libSource = PDF_LIB_SOURCE.replace(/<\/script/gi, "<\\/script");
 const workerLiteral = JSON.stringify(PDF_WORKER_SOURCE).replace(/<\/script/gi, "<\\/script");
@@ -22,6 +26,44 @@ export function buildPdfConverterHtml(pdfBase64: string): string {
   function send(obj) {
     window.ReactNativeWebView.postMessage(JSON.stringify(obj));
   }
+  function trimWhiteMargins(src) {
+    try {
+      var w = src.width, h = src.height;
+      var ctx = src.getContext("2d");
+      var data = ctx.getImageData(0, 0, w, h).data;
+      var step = 2;
+      var minX = w, minY = h, maxX = -1, maxY = -1;
+      for (var y = 0; y < h; y += step) {
+        for (var x = 0; x < w; x += step) {
+          var i = (y * w + x) * 4;
+          if (data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < 0) return src;
+      var pad = 14;
+      minX = Math.max(0, minX - pad);
+      minY = Math.max(0, minY - pad);
+      maxX = Math.min(w - 1, maxX + pad);
+      maxY = Math.min(h - 1, maxY + pad);
+      var cw = maxX - minX + 1, ch = maxY - minY + 1;
+      if (cw >= w * 0.98 && ch >= h * 0.98) return src;
+      var out = document.createElement("canvas");
+      out.width = cw;
+      out.height = ch;
+      var octx = out.getContext("2d");
+      octx.fillStyle = "#ffffff";
+      octx.fillRect(0, 0, cw, ch);
+      octx.drawImage(src, minX, minY, cw, ch, 0, 0, cw, ch);
+      return out;
+    } catch (e) {
+      return src;
+    }
+  }
   try {
     var workerBlob = new Blob([${workerLiteral}], { type: "text/javascript" });
     pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(workerBlob);
@@ -32,7 +74,6 @@ export function buildPdfConverterHtml(pdfBase64: string): string {
       .getDocument({ data: bytes })
       .promise.then(function (pdf) {
         var total = Math.min(pdf.numPages, ${MAX_PAGES});
-        var images = [];
         var chain = Promise.resolve();
         function renderPage(n) {
           return pdf.getPage(n).then(function (page) {
@@ -45,7 +86,8 @@ export function buildPdfConverterHtml(pdfBase64: string): string {
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             return page.render({ canvasContext: ctx, viewport: viewport }).promise.then(function () {
-              images.push(canvas.toDataURL("image/jpeg", 0.82));
+              var trimmed = trimWhiteMargins(canvas);
+              send({ type: "page", index: n, total: total, totalPages: pdf.numPages, image: trimmed.toDataURL("image/jpeg", 0.8) });
             });
           });
         }
@@ -58,7 +100,7 @@ export function buildPdfConverterHtml(pdfBase64: string): string {
         }
         chain.then(
           function () {
-            send({ type: "done", images: images, totalPages: pdf.numPages });
+            send({ type: "done", totalPages: pdf.numPages });
           },
           function (err) {
             send({ type: "error", message: String((err && err.message) || err) });
