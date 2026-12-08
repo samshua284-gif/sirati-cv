@@ -10,6 +10,7 @@ import { Card, PageIntro, palette, PrimaryButton, SectionLabel } from "@/compone
 import { AppearanceControls } from "@/components/cv/appearance-controls";
 import { resolveAccent, sanitizeFontScale } from "@/lib/cv-appearance";
 import { readFileBase64 } from "@/lib/cv-files";
+import { saveResume } from "@/lib/cv-storage";
 import { useResume } from "@/lib/cv-context";
 import { buildResumeHtml, type ResumeHtmlAssets } from "@/lib/pdf-template";
 
@@ -40,6 +41,7 @@ export default function PreviewScreen() {
   const router = useRouter();
   const { resume, updateResume } = useResume();
   const [exporting, setExporting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const preset = resolveAccent(resume);
   const accent = preset.accent;
@@ -49,6 +51,18 @@ export default function PreviewScreen() {
   const S = (size: number) => Math.round(size * fontScale);
   const experiences = resume.experiences.filter((item) => item.title.trim() || item.company.trim() || item.details.trim());
   const education = resume.education.filter((item) => item.degree.trim() || item.institution.trim() || item.details.trim());
+
+  /** Explicit finish: persist the resume now, then land on the Sirati tab. */
+  const saveAndExit = async () => {
+    setSaving(true);
+    try {
+      await saveResume(resume);
+      router.replace("/(tabs)/resumes");
+    } catch {
+      setMessage("تعذّر الحفظ الآن. حاول مرة ثانية.");
+      setSaving(false);
+    }
+  };
 
   const exportPdf = async () => {
     setExporting(true);
@@ -212,6 +226,7 @@ export default function PreviewScreen() {
         {message ? <Text accessibilityRole="alert" style={{ color: palette.green, fontFamily: medium, fontSize: 13, lineHeight: 21, textAlign: "right" }}>{message}</Text> : null}
         <PrimaryButton label={exporting ? "جارٍ تجهيز PDF…" : "تصدير ومشاركة PDF"} icon="download-outline" onPress={() => void exportPdf()} />
         <PrimaryButton label="العودة للتعديل" icon="create-outline" tone="outline" onPress={() => router.push("/editor")} />
+        <PrimaryButton label={saving ? "جارٍ الحفظ…" : "حفظ"} icon="save-outline" tone="dark" onPress={() => void saveAndExit()} />
       </ScrollView>
     </ScreenContainer>
   );
